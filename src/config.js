@@ -17,6 +17,11 @@ export const DEFAULT_SETTINGS = {
   volume: 80, // 0-100
   hijriOffset: 0, // koreksi hari kalender Hijriah (-2..2)
   hijriAtMaghrib: true, // hari Hijriah berganti saat Maghrib
+  adzanVoice: 'alafasi', // suara adzan bawaan (lihat src/utils/voices.js)
+  subuhVoice: 'subuh-chebae', // suara adzan Subuh bawaan
+  showDoa: true, // tampilkan doa setelah adzan saat menunggu iqamah
+  autoReminders: true, // pengingat sunnah otomatis di teks berjalan (Jumat, puasa sunnah, dll.)
+  nightDim: 0, // redupkan layar malam hari (Isya s.d. menjelang Subuh), 0-70 persen
   announcements: [
     'Selamat datang di masjid. Mari makmurkan masjid dengan sholat berjamaah.',
     'Mohon menonaktifkan atau mengheningkan nada dering ponsel selama berada di area masjid.'

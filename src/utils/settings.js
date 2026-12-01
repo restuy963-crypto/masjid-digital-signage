@@ -1,5 +1,6 @@
 import { DEFAULT_SETTINGS } from '../config.js';
 import { METHODS, PRAYERS } from './prayerTimes.js';
+import { voiceIds } from './voices.js';
 
 export const STORAGE_KEY = 'masjid-signage-settings-v2';
 const PLAYED_KEY = 'masjid-signage-adzan-played-v2';
@@ -57,6 +58,11 @@ export function sanitize(raw = {}) {
     volume: num(raw.volume, 0, 100, D.volume),
     hijriOffset: num(raw.hijriOffset, -2, 2, D.hijriOffset),
     hijriAtMaghrib: typeof raw.hijriAtMaghrib === 'boolean' ? raw.hijriAtMaghrib : D.hijriAtMaghrib,
+    adzanVoice: voiceIds('adzan').includes(raw.adzanVoice) ? raw.adzanVoice : D.adzanVoice,
+    subuhVoice: voiceIds('subuh').includes(raw.subuhVoice) ? raw.subuhVoice : D.subuhVoice,
+    showDoa: typeof raw.showDoa === 'boolean' ? raw.showDoa : D.showDoa,
+    autoReminders: typeof raw.autoReminders === 'boolean' ? raw.autoReminders : D.autoReminders,
+    nightDim: num(raw.nightDim, 0, 70, D.nightDim),
     announcements
   };
 }

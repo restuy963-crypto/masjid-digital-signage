@@ -25,8 +25,13 @@ export function formatHijri({ y, m, d }) {
   return `${d} ${MONTHS[m - 1]} ${y} H`;
 }
 
+/** Bagian {y,m,d} Hijriah untuk tanggal Gregorian {y,m,d} dengan koreksi hari. */
+export function hijriParts(ymd, dayShift = 0) {
+  const t = new Date(Date.UTC(ymd.y, ymd.m - 1, ymd.d + dayShift));
+  return gregorianToHijri(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate());
+}
+
 /** Tanggal Hijriah untuk tanggal Gregorian {y,m,d} dengan koreksi hari. */
 export function hijriString(ymd, dayShift = 0) {
-  const t = new Date(Date.UTC(ymd.y, ymd.m - 1, ymd.d + dayShift));
-  return formatHijri(gregorianToHijri(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate()));
+  return formatHijri(hijriParts(ymd, dayShift));
 }

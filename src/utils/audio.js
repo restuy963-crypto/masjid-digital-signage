@@ -1,9 +1,7 @@
-// Pemutar adzan. Memakai file MP3 LOKAL (audio/adzan.mp3, opsional audio/adzan-subuh.mp3).
-// Jika MP3 belum terpasang/gagal dimuat, dipakai nada pengganti sintetis (WebAudio)
-// agar jam tetap memberi tanda waktu sholat. URL relatif agar berjalan di web maupun
-// paket webOS (file lokal).
-export const ADZAN_URL = 'audio/adzan.mp3';
-export const SUBUH_URL = 'audio/adzan-subuh.mp3';
+// Pemutar adzan. Urutan sumber: MP3 unggahan dari HP (disimpan di TV) -> suara bawaan terpilih
+// (audio/voices/*.mp3, lokal) -> nada pengganti sintetis (WebAudio) bila semuanya gagal.
+// URL relatif agar berjalan di web maupun paket webOS (file lokal).
+import { ALL_VOICE_URLS, DEFAULT_VOICE, voiceUrl } from './voices.js';
 
 export class AdzanPlayer {
   constructor() {
@@ -17,6 +15,7 @@ export class AdzanPlayer {
     this._nodes = [];
     this._chimeTimer = null;
     this.custom = { adzan: null, subuh: null }; // blob: URL dari unggahan HP
+    this.voice = { ...DEFAULT_VOICE }; // suara bawaan terpilih
 
     const el = new Audio();
     el.preload = 'auto';
@@ -33,11 +32,24 @@ export class AdzanPlayer {
     const done = () => { if (this.mode === 'mp3') { this.playing = false; this._emit(); } };
     el.addEventListener('ended', done);
     el.addEventListener('pause', done);
-    el.src = ADZAN_URL;
+    el.src = this._adzanUrl();
   }
 
+  _adzanUrl() { return this.custom.adzan || voiceUrl(this.voice.adzan); }
+
   _isMain(src) {
-    return Boolean(src) && (src === this.custom.adzan || src.endsWith(ADZAN_URL));
+    return Boolean(src) && (src === this.custom.adzan || src.endsWith(voiceUrl(this.voice.adzan)));
+  }
+
+  /** Pilih suara bawaan (id dari voices.js). */
+  setVoices(adzan, subuh) {
+    if (adzan) this.voice.adzan = adzan;
+    if (subuh) this.voice.subuh = subuh;
+    if (!this.playing) {
+      this.fileState = 'unknown';
+      this.el.src = this._adzanUrl();
+    }
+    this._emit();
   }
 
   /** Pasang/cabut MP3 hasil unggahan dari HP (Blob). null = kembali ke file bawaan. */
@@ -46,7 +58,7 @@ export class AdzanPlayer {
     this.custom[kind] = blob ? URL.createObjectURL(blob) : null;
     if (kind === 'adzan' && !this.playing) {
       this.fileState = 'unknown';
-      this.el.src = this.custom.adzan || ADZAN_URL;
+      this.el.src = this._adzanUrl();
     }
     this._emit();
   }
@@ -104,12 +116,12 @@ export class AdzanPlayer {
     this._emit();
   }
 
-  /** kind: 'subuh' memakai adzan-subuh.mp3 bila ada; lainnya adzan.mp3. */
+  /** kind: 'subuh' memakai suara Subuh; lainnya suara adzan. */
   async play(kind = 'adzan') {
     this.stop();
     const urls = (kind === 'subuh'
-      ? [this.custom.subuh, this.custom.adzan, SUBUH_URL, ADZAN_URL]
-      : [this.custom.adzan, ADZAN_URL]).filter(Boolean);
+      ? [this.custom.subuh, voiceUrl(this.voice.subuh), this.custom.adzan, voiceUrl(this.voice.adzan)]
+      : [this.custom.adzan, voiceUrl(this.voice.adzan)]).filter(Boolean);
     for (const url of urls) {
       try {
         if (this.el.getAttribute('src') !== url) this.el.src = url;
@@ -190,6 +202,6 @@ export class AdzanPlayer {
 export function warmAudioCache() {
   if (!/^https?:$/.test(globalThis.location?.protocol) || !('serviceWorker' in navigator)) return;
   navigator.serviceWorker.ready
-    .then(() => Promise.all([ADZAN_URL, SUBUH_URL].map((u) => fetch(u).catch(() => null))))
+    .then(() => Promise.all(ALL_VOICE_URLS.map((u) => fetch(u).catch(() => null))))
     .catch(() => { /* abaikan */ });
 }
