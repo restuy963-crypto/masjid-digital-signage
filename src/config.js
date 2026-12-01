@@ -31,5 +31,5 @@ export const REMOTE = {
   key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5tbm9veG9veXF5emNmbG95ZGF5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxMDQzMDIsImV4cCI6MjExMTY4MDMwMn0.RHaXKi6mrND0YZpwyD9eYi-DBoO0TVcZyAszboLWmSI',
   pollSeconds: 30,
   // Alamat halaman web untuk QR bila TV menjalankan paket webOS (file://). Isi dengan URL Vercel Anda.
-  controlUrl: ''
+  controlUrl: 'https://masjid-digital-signage.vercel.app/'
 };
