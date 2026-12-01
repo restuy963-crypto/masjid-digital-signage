@@ -16,16 +16,17 @@ export class AdzanPlayer {
     this._elUnlocked = false;
     this._nodes = [];
     this._chimeTimer = null;
+    this.custom = { adzan: null, subuh: null }; // blob: URL dari unggahan HP
 
     const el = new Audio();
     el.preload = 'auto';
     this.el = el;
     el.addEventListener('error', () => {
-      if ((el.getAttribute('src') || '').endsWith(ADZAN_URL)) this.fileState = 'missing';
+      if (this._isMain(el.getAttribute('src'))) this.fileState = 'missing';
       this._emit();
     });
     el.addEventListener('loadeddata', () => {
-      if ((el.getAttribute('src') || '').endsWith(ADZAN_URL)) this.fileState = 'ok';
+      if (this._isMain(el.getAttribute('src'))) this.fileState = 'ok';
       this._emit();
     });
     el.addEventListener('playing', () => { this.playing = true; this.mode = 'mp3'; this._emit(); });
@@ -33,6 +34,21 @@ export class AdzanPlayer {
     el.addEventListener('ended', done);
     el.addEventListener('pause', done);
     el.src = ADZAN_URL;
+  }
+
+  _isMain(src) {
+    return Boolean(src) && (src === this.custom.adzan || src.endsWith(ADZAN_URL));
+  }
+
+  /** Pasang/cabut MP3 hasil unggahan dari HP (Blob). null = kembali ke file bawaan. */
+  setCustom(kind, blob) {
+    if (this.custom[kind]) URL.revokeObjectURL(this.custom[kind]);
+    this.custom[kind] = blob ? URL.createObjectURL(blob) : null;
+    if (kind === 'adzan' && !this.playing) {
+      this.fileState = 'unknown';
+      this.el.src = this.custom.adzan || ADZAN_URL;
+    }
+    this._emit();
   }
 
   on(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
@@ -91,7 +107,9 @@ export class AdzanPlayer {
   /** kind: 'subuh' memakai adzan-subuh.mp3 bila ada; lainnya adzan.mp3. */
   async play(kind = 'adzan') {
     this.stop();
-    const urls = kind === 'subuh' ? [SUBUH_URL, ADZAN_URL] : [ADZAN_URL];
+    const urls = (kind === 'subuh'
+      ? [this.custom.subuh, this.custom.adzan, SUBUH_URL, ADZAN_URL]
+      : [this.custom.adzan, ADZAN_URL]).filter(Boolean);
     for (const url of urls) {
       try {
         if (this.el.getAttribute('src') !== url) this.el.src = url;

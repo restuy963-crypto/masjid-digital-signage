@@ -22,3 +22,14 @@ export const DEFAULT_SETTINGS = {
     'Mohon menonaktifkan atau mengheningkan nada dering ponsel selama berada di area masjid.'
   ]
 };
+
+// Kendali dari HP (QR + PIN). Layanan perantara: Supabase proyek "jam-masjid".
+// Kunci "anon" memang publik; data dilindungi PIN/token/secret di dalam fungsi basis data
+// (lihat supabase/migrations). Kosongkan url untuk mematikan fitur ini sepenuhnya.
+export const REMOTE = {
+  url: 'https://nmnooxooyqyzcfloyday.supabase.co',
+  key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5tbm9veG9veXF5emNmbG95ZGF5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxMDQzMDIsImV4cCI6MjExMTY4MDMwMn0.RHaXKi6mrND0YZpwyD9eYi-DBoO0TVcZyAszboLWmSI',
+  pollSeconds: 30,
+  // Alamat halaman web untuk QR bila TV menjalankan paket webOS (file://). Isi dengan URL Vercel Anda.
+  controlUrl: ''
+};

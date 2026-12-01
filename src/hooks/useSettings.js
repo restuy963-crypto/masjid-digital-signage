@@ -1,18 +1,23 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { loadSettings, resetSettings, sanitize, saveSettings } from '../utils/settings.js';
 
-export function useSettings() {
+/** onLocalChange(settings) dipanggil hanya untuk perubahan dari TV (bukan dari HP). */
+export function useSettings(onLocalChange) {
   const [settings, setSettings] = useState(loadSettings);
+  const ref = useRef(settings);
+  const cb = useRef(onLocalChange);
+  cb.current = onLocalChange;
 
-  const update = useCallback((patch) => {
-    setSettings((prev) => {
-      const next = sanitize({ ...prev, ...patch });
-      saveSettings(next);
-      return next;
-    });
+  const commit = useCallback((next, local) => {
+    ref.current = next;
+    saveSettings(next);
+    setSettings(next);
+    if (local) cb.current?.(next);
   }, []);
 
-  const reset = useCallback(() => setSettings(resetSettings()), []);
+  const update = useCallback((patch) => commit(sanitize({ ...ref.current, ...patch }), true), [commit]);
+  const applyRemote = useCallback((raw) => commit(sanitize(raw), false), [commit]);
+  const reset = useCallback(() => commit(resetSettings(), true), [commit]);
 
-  return { settings, update, reset };
+  return { settings, update, reset, applyRemote };
 }
