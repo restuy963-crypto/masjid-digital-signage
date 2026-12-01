@@ -1,211 +1,210 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { format } from 'date-fns';
-import { id } from 'date-fns/locale';
-import { getPrayerSchedule, getPrayerTimes } from './utils/prayerTimes.js';
-import { MASJID } from './config.js';
+import { getSchedule } from './utils/prayerTimes.js';
+import { MIN, addDays, countdown, dayKey, fmtDate, fmtHM, fmtHMS, ymdOf } from './utils/time.js';
+import { hijriString } from './utils/hijri.js';
+import { AdzanPlayer, warmAudioCache } from './utils/audio.js';
+import { loadPlayed, markPlayed } from './utils/settings.js';
+import { useNow } from './hooks/useNow.js';
+import { useSettings } from './hooks/useSettings.js';
+import Settings from './components/Settings.jsx';
+import Ticker from './components/Ticker.jsx';
 
-const pad = (value) => String(value).padStart(2, '0');
-const clock = (date) => format(date, 'HH:mm');
-const dateKey = (date) => format(date, 'yyyy-MM-dd');
+// Adzan masih diputar bila TV/browser terlambat memicu hingga sekian detik dari waktu sholat.
+const GRACE_MS = 90_000;
 
-function countdown(target, now) {
-  const seconds = Math.max(0, Math.floor((target.getTime() - now.getTime()) / 1000));
-  return `${pad(Math.floor(seconds / 3600))}:${pad(Math.floor((seconds % 3600) / 60))}:${pad(seconds % 60)}`;
-}
-
-function getHijriDate(date) {
-  try {
-    return new Intl.DateTimeFormat('id-ID-u-ca-islamic-umalqura', {
-      day: 'numeric', month: 'long', year: 'numeric'
-    }).format(date);
-  } catch {
-    return 'Kalender Hijriah tidak tersedia';
-  }
-}
+const OPEN_KEYS = ['Enter', 's', 'S'];
+const isOpenKey = (e) => OPEN_KEYS.includes(e.key) || e.keyCode === 13 || e.keyCode === 405; // 405 = tombol kuning LG
 
 export default function App() {
-  const [now, setNow] = useState(() => new Date());
-  const [schedule, setSchedule] = useState(() => getPrayerSchedule(new Date()));
-  const [enabled, setEnabled] = useState(() => localStorage.getItem('adhan-enabled') === 'true');
-  const [iqamahPrayer, setIqamahPrayer] = useState(null);
-  const [announcementIndex, setAnnouncementIndex] = useState(0);
-  const [audioStatus, setAudioStatus] = useState('Audio belum diaktifkan');
-  const audioRef = useRef(null);
-  const firedRef = useRef(new Set());
+  const { settings, update, reset } = useSettings();
+  const now = useNow();
+  const off = settings.utcOffset;
 
-  const refresh = useCallback(() => {
-    const current = new Date();
-    setNow(current);
-    setSchedule(getPrayerSchedule(current));
-  }, []);
+  const playerRef = useRef(null);
+  if (!playerRef.current) playerRef.current = new AdzanPlayer();
+  const player = playerRef.current;
+  const [audioInfo, setAudioInfo] = useState(() => player.info());
+  const [showSettings, setShowSettings] = useState(false);
+  const playedRef = useRef(loadPlayed());
+  const attemptRef = useRef({ busy: false, at: 0 });
 
+  // Jadwal dihitung ulang hanya saat hari/lokasi/metode berubah (bukan tiap detik).
+  const today = ymdOf(now, off);
+  const todayKey = dayKey(today);
+  const calcKey = JSON.stringify([settings.latitude, settings.longitude, settings.method, settings.madhab, settings.offsets]);
+  const todaySchedule = useMemo(() => getSchedule(settings, today), [calcKey, todayKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tomorrowSchedule = useMemo(() => getSchedule(settings, addDays(today, 1)), [calcKey, todayKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => player.on(setAudioInfo), [player]);
+  useEffect(() => { player.setVolume(settings.volume); }, [player, settings.volume]);
+  useEffect(() => { warmAudioCache(); }, []);
+
+  // Tombol remote / klik pertama membuka kunci audio; Enter membuka pengaturan.
+  const unlockAndMaybeOpen = useCallback((e) => {
+    const wasUnlocked = player.isUnlocked();
+    if (!wasUnlocked) player.unlock();
+    if (e.type === 'keydown' && isOpenKey(e) && wasUnlocked) setShowSettings(true);
+  }, [player]);
   useEffect(() => {
-    const interval = window.setInterval(refresh, 1000);
-    const visibility = () => { if (!document.hidden) refresh(); };
-    document.addEventListener('visibilitychange', visibility);
+    const onKey = (e) => { if (!showSettings) unlockAndMaybeOpen(e); else if (!player.isUnlocked()) player.unlock(); };
+    const onPointer = () => { if (!player.isUnlocked()) player.unlock(); };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('pointerdown', onPointer);
+    window.addEventListener('touchstart', onPointer);
     return () => {
-      window.clearInterval(interval);
-      document.removeEventListener('visibilitychange', visibility);
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('pointerdown', onPointer);
+      window.removeEventListener('touchstart', onPointer);
     };
-  }, [refresh]);
+  }, [player, showSettings, unlockAndMaybeOpen]);
 
+  // Pemicu adzan otomatis.
   useEffect(() => {
-    const id = window.setInterval(() => {
-      setAnnouncementIndex((index) => (index + 1) % Math.max(1, MASJID.announcements.length));
-    }, 18000);
-    return () => window.clearInterval(id);
-  }, []);
+    if (!settings.adzanEnabled) return;
+    const t = now.getTime();
+    for (const item of todaySchedule.list) {
+      const age = t - item.time.getTime();
+      if (age < 0 || age >= GRACE_MS) continue;
+      const key = `${todayKey}-${item.key}`;
+      if (playedRef.current[key]) continue;
+      const a = attemptRef.current;
+      if (a.busy || Date.now() - a.at < 3000) return;
+      a.busy = true;
+      a.at = Date.now();
+      player.play(item.key === 'subuh' ? 'subuh' : 'adzan').then((res) => {
+        if (res.ok) playedRef.current = markPlayed(playedRef.current, key, todayKey);
+      }).finally(() => { a.busy = false; });
+      return;
+    }
+  }, [now, settings.adzanEnabled, todaySchedule, todayKey, player]);
+
+  // Pengaturan menutup sendiri bila tidak disentuh 3 menit, agar layar kembali ke jam.
+  useEffect(() => {
+    if (!showSettings) return undefined;
+    let timer;
+    const arm = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => { player.stop(); setShowSettings(false); }, 3 * 60_000);
+    };
+    arm();
+    window.addEventListener('keydown', arm);
+    window.addEventListener('pointerdown', arm);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('keydown', arm);
+      window.removeEventListener('pointerdown', arm);
+    };
+  }, [showSettings, player]);
 
   const nextPrayer = useMemo(() => {
-    const nextToday = schedule.find((item) => item.time.getTime() > now.getTime());
-    if (nextToday) return nextToday;
-    const tomorrow = new Date(now);
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    const tomorrowSchedule = getPrayerSchedule(tomorrow);
-    return tomorrowSchedule[0];
-  }, [now, schedule]);
+    const t = now.getTime();
+    return todaySchedule.list.find((i) => i.time.getTime() > t) || tomorrowSchedule.list[0];
+  }, [now, todaySchedule, tomorrowSchedule]);
 
-  const activePrayer = useMemo(
-    () => schedule.find((item) => item.time.getTime() <= now.getTime() &&
-      now.getTime() < item.time.getTime() + MASJID.iqamahMinutes * 60_000),
-    [now, schedule]
-  );
-
-  useEffect(() => {
-    if (!enabled) return;
-    const duePrayer = schedule.find((item) => {
-      const diff = now.getTime() - item.time.getTime();
-      return diff >= 0 && diff < 2500;
-    });
-    if (!duePrayer) return;
-
-    const key = `${dateKey(now)}-${duePrayer.key}`;
-    if (firedRef.current.has(key) || localStorage.getItem(`adhan-played-${key}`)) return;
-
-    firedRef.current.add(key);
-    localStorage.setItem(`adhan-played-${key}`, 'true');
-    setIqamahPrayer({ ...duePrayer, startedAt: duePrayer.time });
-    const audio = audioRef.current;
-    if (audio) {
-      audio.currentTime = 0;
-      audio.play()
-        .then(() => setAudioStatus(`Adzan ${duePrayer.name} diputar`))
-        .catch(() => {
-          setAudioStatus('Pemutaran otomatis diblokir TV/browser. Tekan Aktifkan Audio.');
-          localStorage.removeItem(`adhan-played-${key}`);
-          firedRef.current.delete(key);
-        });
+  // Fase: iqamah (adzan -> iqamah) lalu sholat berjamaah (iqamah -> selesai).
+  const active = useMemo(() => {
+    const t = now.getTime();
+    for (const item of todaySchedule.list) {
+      const start = item.time.getTime();
+      const iqamahAt = start + settings.iqamah[item.key] * MIN;
+      const end = iqamahAt + settings.sholatMinutes * MIN;
+      if (t >= start && t < end) return { item, iqamahAt, phase: t < iqamahAt ? 'iqamah' : 'sholat' };
     }
-  }, [enabled, now, schedule]);
+    return null;
+  }, [now, todaySchedule, settings.iqamah, settings.sholatMinutes]);
 
-  useEffect(() => {
-    if (!activePrayer) setIqamahPrayer(null);
-    else setIqamahPrayer((current) => current?.key === activePrayer.key ? current : activePrayer);
-  }, [activePrayer]);
+  const times = todaySchedule.times;
+  let hijriShift = settings.hijriOffset;
+  if (settings.hijriAtMaghrib && now >= times.maghrib) hijriShift += 1;
+  const hijri = hijriString(today, hijriShift);
 
-  const enableAudio = async () => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    try {
-      // Memulai playback senyap singkat dari interaksi pengguna untuk memenuhi kebijakan autoplay.
-      audio.muted = true;
-      await audio.play();
-      audio.pause();
-      audio.currentTime = 0;
-      audio.muted = false;
-      setEnabled(true);
-      localStorage.setItem('adhan-enabled', 'true');
-      setAudioStatus('Audio aktif — adzan otomatis siap');
-    } catch {
-      audio.muted = false;
-      setAudioStatus('Tidak dapat mengaktifkan audio. Periksa file MP3 dan pengaturan TV.');
-    }
-  };
-
-  const testAudio = async () => {
-    try {
-      const audio = audioRef.current;
-      audio.muted = false;
-      audio.currentTime = 0;
-      await audio.play();
-      setAudioStatus('Tes audio sedang diputar');
-    } catch {
-      setAudioStatus('Audio gagal diputar. Pastikan public/audio/adzan.mp3 tersedia.');
-    }
-  };
-
-  const prayerTimes = getPrayerTimes(now);
-  const iqamahTarget = iqamahPrayer
-    ? new Date(iqamahPrayer.time.getTime() + MASJID.iqamahMinutes * 60_000)
-    : null;
-  const isIqamahCountdown = Boolean(iqamahTarget && now < iqamahTarget);
-  const announcement = MASJID.announcements[announcementIndex] || '';
+  const audioMessage = (() => {
+    if (!settings.adzanEnabled) return 'Adzan otomatis dimatikan';
+    if (audioInfo.playing) return audioInfo.mode === 'chime' ? 'Nada pengganti diputar' : 'Adzan berkumandang';
+    if (!audioInfo.unlocked) return '';
+    return audioInfo.fileState === 'missing' ? 'Audio siap · MP3 belum terpasang (nada pengganti)' : 'Audio siap';
+  })();
+  const locked = settings.adzanEnabled && !audioInfo.unlocked;
 
   return (
     <main className="screen">
       <header className="topbar">
         <div>
           <div className="eyebrow">DIGITAL SIGNAGE MASJID</div>
-          <h1>{MASJID.name}</h1>
-          <div className="city">{MASJID.city}</div>
+          <h1>{settings.name}</h1>
+          {settings.city ? <div className="city">{settings.city}</div> : null}
         </div>
         <div className="date-block">
-          <div>{format(now, 'EEEE, d MMMM yyyy', { locale: id })}</div>
-          <small>{getHijriDate(now)}</small>
+          <div>{fmtDate(now, off)}</div>
+          <small>{hijri}</small>
         </div>
       </header>
 
       <section className="main-content">
-        <div className="clock" aria-label="Jam saat ini">{format(now, 'HH:mm:ss')}</div>
-        <div className="date-line">{format(now, 'EEEE', { locale: id })}</div>
+        <div className="clock" aria-label="Jam saat ini">{fmtHMS(now, off)}</div>
 
-        {isIqamahCountdown ? (
+        {active && active.phase === 'iqamah' ? (
           <div className="next-panel iqamah-panel">
-            <div className="panel-label">MENUJU IQAMAH {iqamahPrayer.name}</div>
-            <div className="countdown">{countdown(iqamahTarget, now)}</div>
-            <div className="panel-sub">Mohon merapat dan luruskan shaf</div>
+            <div className="panel-label">MENUJU IQAMAH {active.item.name}</div>
+            <div className="countdown">{countdown(active.iqamahAt - now.getTime())}</div>
+            <div className="panel-sub">{audioInfo.playing ? 'Adzan sedang berkumandang' : 'Mohon merapat dan luruskan shaf'}</div>
+          </div>
+        ) : active ? (
+          <div className="next-panel iqamah-panel">
+            <div className="panel-label">SHOLAT {active.item.name} BERJAMAAH</div>
+            <div className="next-name">Mohon Hening</div>
+            <div className="panel-sub">Matikan ponsel · luruskan dan rapatkan shaf</div>
           </div>
         ) : (
           <div className="next-panel">
             <div className="panel-label">SHOLAT BERIKUTNYA</div>
-            <div className="next-name">{nextPrayer.name}</div>
-            <div className="next-time">{clock(nextPrayer.time)}</div>
-            <div className="panel-sub">Dalam {countdown(nextPrayer.time, now)}</div>
+            <div className="next-row">
+              <span className="next-name">{nextPrayer.name}</span>
+              <span className="next-time">{fmtHM(nextPrayer.time, off)}</span>
+            </div>
+            <div className="panel-sub">Dalam {countdown(nextPrayer.time.getTime() - now.getTime())}</div>
           </div>
         )}
       </section>
 
       <section className="prayer-grid" aria-label="Jadwal sholat hari ini">
-        {[
-          ['SUBUH', prayerTimes.subuh], ['DZUHUR', prayerTimes.dzuhur],
-          ['ASHAR', prayerTimes.ashar], ['MAGHRIB', prayerTimes.maghrib],
-          ['ISYA', prayerTimes.isya]
-        ].map(([name, time]) => (
-          <div className={`prayer-card ${activePrayer?.name === name ? 'active' : ''}`} key={name}>
-            <span>{name}</span>
-            <strong>{clock(time)}</strong>
-          </div>
-        ))}
+        {todaySchedule.list.map((item) => {
+          const cls = active?.item.key === item.key ? 'active'
+            : !active && nextPrayer.key === item.key && nextPrayer.time === item.time ? 'next' : '';
+          return (
+            <div className={`prayer-card ${cls}`} key={item.key}>
+              <span>{item.name}</span>
+              <strong>{fmtHM(item.time, off)}</strong>
+            </div>
+          );
+        })}
       </section>
 
       <footer className="bottom-area">
-        <div className="utility-row">
-          <span>IMSAK {clock(prayerTimes.imsak)}</span>
-          <span>SYURUQ {clock(prayerTimes.syuruq)}</span>
-          <span>{audioStatus}</span>
-          <div className="audio-controls">
-            {!enabled
-              ? <button onClick={enableAudio}>Aktifkan Audio</button>
-              : <button onClick={testAudio}>Tes Adzan</button>}
+        {locked ? (
+          <div className="banner" role="status">
+            🔇 Suara adzan terkunci oleh TV — tekan tombol APA SAJA pada remote untuk mengaktifkan
           </div>
+        ) : null}
+        <div className="utility-row">
+          <span>IMSAK {fmtHM(times.imsak, off)}</span>
+          <span>SYURUQ {fmtHM(times.syuruq, off)}</span>
+          <span className="audio-status">{audioMessage}</span>
+          <button type="button" className="gear" onClick={() => setShowSettings(true)}>⚙ Pengaturan (OK)</button>
         </div>
-        <div className="ticker">
-          <span className="ticker-label">PENGUMUMAN</span>
-          <div className="ticker-window"><p key={announcementIndex}>{announcement}</p></div>
-        </div>
+        <Ticker items={settings.announcements} />
       </footer>
 
-      <audio ref={audioRef} src="/audio/adzan.mp3" preload="auto" />
+      {showSettings ? (
+        <Settings
+          settings={settings}
+          update={update}
+          reset={reset}
+          player={player}
+          audioInfo={audioInfo}
+          onClose={() => { player.stop(); setShowSettings(false); }}
+        />
+      ) : null}
     </main>
   );
 }
