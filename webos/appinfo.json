@@ -1,0 +1,13 @@
+{
+  "id": "com.masjid.signage",
+  "version": "1.2.0",
+  "vendor": "Masjid",
+  "type": "web",
+  "main": "index.html",
+  "title": "Jam Masjid",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "bgColor": "#071a2c",
+  "disableBackHistoryAPI": true,
+  "requiredACG": []
+}
