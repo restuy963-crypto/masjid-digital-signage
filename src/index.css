@@ -1,0 +1,51 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { font-family: Inter, Arial, sans-serif; color: #f5f7fa; background: #071a2c; font-synthesis: none; }
+* { box-sizing: border-box; }
+html, body, #root { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+body { background: #071a2c; }
+button { font: inherit; cursor: pointer; }
+.screen { height: 100dvh; min-height: 540px; width: 100vw; padding: 2.2vh 3.2vw 1.8vh; display: flex; flex-direction: column; overflow: hidden; background: radial-gradient(ellipse at 50% 38%, #12324b 0%, #091e32 52%, #061525 100%); }
+.topbar { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(232,189,98,.55); padding-bottom: 1.6vh; }
+.eyebrow { color: #e8bd62; font-size: clamp(10px, .9vw, 16px); letter-spacing: .28em; font-weight: 700; }
+h1 { margin: .35rem 0 .1rem; color: #f0c96f; font-size: clamp(22px, 2.5vw, 46px); line-height: 1.1; font-weight: 800; letter-spacing: .035em; }
+.city { color: #9eb3c5; font-size: clamp(12px, 1vw, 18px); }
+.date-block { text-align: right; color: #f4f6f8; font-size: clamp(14px, 1.35vw, 24px); font-weight: 600; }
+.date-block small { display: block; color: #9eb3c5; margin-top: .4rem; font-size: clamp(11px, 1vw, 18px); font-weight: 400; }
+.main-content { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 0; padding: 1vh 0; }
+.clock { font-size: clamp(100px, 16vw, 270px); line-height: .92; font-weight: 800; letter-spacing: -.055em; font-variant-numeric: tabular-nums; text-shadow: 0 8px 36px rgba(0,0,0,.25); }
+.date-line { color: #a8bdcc; font-size: clamp(14px, 1.4vw, 24px); margin-top: 1.4vh; }
+.next-panel { min-width: min(48vw, 600px); margin-top: 2vh; padding: 1.2vh 3vw; border: 1px solid rgba(232,189,98,.4); border-radius: 18px; text-align: center; background: rgba(3,15,27,.45); }
+.panel-label { color: #9eb3c5; font-size: clamp(11px, 1vw, 17px); letter-spacing: .22em; font-weight: 700; }
+.next-name { color: #e8bd62; font-size: clamp(28px, 3vw, 52px); font-weight: 800; margin-top: .3rem; }
+.next-time { color: #fff; font-size: clamp(28px, 3.2vw, 56px); font-weight: 700; font-variant-numeric: tabular-nums; }
+.panel-sub { color: #a8bdcc; font-size: clamp(12px, 1vw, 18px); margin-top: .2rem; }
+.iqamah-panel { border-color: #d9a441; background: rgba(111,72,10,.2); }
+.iqamah-panel .panel-label { color: #f0c96f; }
+.countdown { color: #f0c96f; font-size: clamp(38px, 4vw, 68px); font-weight: 800; font-variant-numeric: tabular-nums; }
+.prayer-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1vw; margin-bottom: 1.4vh; }
+.prayer-card { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 10vh; border: 1px solid rgba(153,179,199,.2); border-radius: 12px; background: rgba(20,45,65,.75); }
+.prayer-card span { color: #9eb3c5; font-size: clamp(12px, 1.2vw, 20px); font-weight: 700; letter-spacing: .12em; }
+.prayer-card strong { color: #f5f7fa; font-size: clamp(24px, 2.5vw, 42px); margin-top: .4rem; font-variant-numeric: tabular-nums; }
+.prayer-card.active { border-color: #e8bd62; background: rgba(116,82,25,.28); }
+.prayer-card.active span, .prayer-card.active strong { color: #f0c96f; }
+.bottom-area { flex-shrink: 0; }
+.utility-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; color: #91a8ba; font-size: clamp(10px, .9vw, 15px); padding: .4vh .2vw 1vh; }
+.audio-controls button { color: #071a2c; background: #e8bd62; border: 0; border-radius: 6px; padding: .55rem .9rem; font-size: clamp(10px, .8vw, 14px); font-weight: 800; }
+.ticker { height: 6.8vh; min-height: 42px; display: flex; align-items: center; overflow: hidden; background: #e8bd62; color: #071a2c; border-radius: 7px; }
+.ticker-label { flex-shrink: 0; height: 100%; display: flex; align-items: center; padding: 0 1.2vw; color: #f7e8c5; background: #8e6724; font-size: clamp(10px, .9vw, 15px); font-weight: 800; letter-spacing: .1em; }
+.ticker-window { overflow: hidden; flex: 1; white-space: nowrap; }
+.ticker-window p { display: inline-block; padding-left: 100%; margin: 0; font-size: clamp(16px, 1.55vw, 27px); font-weight: 700; animation: marquee 28s linear infinite; }
+@keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-100%); } }
+@media (max-width: 800px) {
+  .screen { padding: 14px; min-height: 420px; }
+  .topbar { align-items: flex-start; }
+  .clock { font-size: clamp(72px, 17vw, 130px); }
+  .next-panel { min-width: 70vw; }
+  .prayer-card { min-height: 70px; }
+  .utility-row { flex-wrap: wrap; }
+  .ticker { height: 48px; }
+}
+@media (prefers-reduced-motion: reduce) { .ticker-window p { animation-duration: 90s; } }

@@ -1,0 +1,1 @@
+Ikon PWA pwa-192.png dan pwa-512.png dapat ditambahkan di folder public. Jika belum tersedia, browser tetap dapat menjalankan aplikasi; ikon manifest perlu dilengkapi sebelum distribusi final.
