@@ -1,70 +1,84 @@
-# Digital Signage Jam Masjid (PWA)
+# Digital Signage Jam Masjid
 
-Aplikasi React + Vite untuk layar TV landscape: jam digital, jadwal sholat lokal, hitung mundur sholat berikutnya, countdown iqamah, audio adzan, dan running text.
+Jam masjid untuk layar TV (landscape 16:9): jam digital, jadwal 5 waktu sholat dihitung **di perangkat** (tanpa internet/API), hitung mundur sholat berikutnya dan iqamah, adzan otomatis dari **MP3 lokal**, teks berjalan pengumuman, tanggal Masehi + Hijriah, dan menu Pengaturan yang bisa dioperasikan dengan **remote TV**.
 
-## Persyaratan
-- Node.js 18 atau lebih baru (disarankan Node.js 20 LTS)
-- npm
-- File audio adzan MP3 milik masjid
+React + Vite + Tailwind + PWA. Target utama: **LG webOS 22 (Chromium 87)** — TV pengguna: LG 24TQ520S.
 
-## Instalasi dan menjalankan
+> **Status pengujian jujur:** kode diuji otomatis (unit test + uji end-to-end di Chrome headless dengan jam palsu, pada build webOS yang dibuka dari `file://`). **Belum diuji di TV fisik.** Lihat bagian [Uji di TV](#uji-di-tv-wajib-sebelum-dipakai-operasional).
+
+## Fitur
+| | |
+|---|---|
+| Jam & tanggal | Jam real-time, tanggal Masehi, tanggal Hijriah (dihitung sendiri; koreksi ±2 hari; ganti hari saat Maghrib) |
+| Jadwal | Subuh, Dzuhur (Jum'at tampil "JUM'AT"), Ashar, Maghrib, Isya + Imsak & Syuruq, dari koordinat masjid |
+| Metode | Kemenag RI (default), Singapore, MWL, Egyptian, Karachi, Umm al-Qura, ISNA; mazhab Ashar; koreksi menit per sholat |
+| Adzan | MP3 lokal, otomatis tepat waktu (toleransi keterlambatan 90 dtk), volume, tombol tes. Tanpa MP3 → nada pengganti |
+| Countdown | Menuju sholat berikutnya; menuju iqamah (menit per sholat); layar "sholat berjamaah" setelah iqamah |
+| Running text | Banyak pengumuman; pindah pesan hanya setelah pesan selesai berjalan (tidak terpotong) |
+| Pengaturan | Menu di layar (remote), tersimpan di perangkat (localStorage), bisa dipulihkan ke awal |
+| Offline | Tidak memakai API luar. PWA (service worker, cache MP3 dengan dukungan Range) atau paket webOS (.ipk) |
+
+## Menjalankan
 ```bash
 npm install
-npm run dev
+npm run dev        # pengembangan
+npm test           # unit test jadwal, Hijriah, waktu, pengaturan
+npm run build      # web + PWA  -> dist/
+npm run build:webos # paket webOS -> dist-webos/
 ```
-Buka alamat yang ditampilkan Vite, biasanya `http://localhost:5173`.
+Node.js 18+ (disarankan 20).
 
-## Build production
-```bash
-npm run build
-npm run preview
-```
-Hasil build berada di folder `dist/`. Deploy isi folder tersebut ke hosting yang mendukung HTTPS. Service worker/PWA tidak aktif di mode `npm run dev`; uji PWA melalui build + preview atau hosting HTTPS.
+## Memasang audio adzan (WAJIB agar ada suara adzan)
+Taruh file di `public/audio/`:
+- `adzan.mp3` — dipakai semua waktu
+- `adzan-subuh.mp3` — opsional, khusus Subuh
 
-## Mengubah nama dan koordinat masjid
-Edit `src/config.js`:
-```js
-export const MASJID = {
-  name: 'NAMA MASJID ANDA',
-  city: 'Nama Kota',
-  latitude: -6.2088,
-  longitude: 106.8456,
-  calculationMethod: 'Singapore',
-  iqamahMinutes: 10,
-  ...
-};
-```
-Ganti `latitude` dan `longitude` dengan koordinat masjid (format derajat desimal). Contoh Jakarta: latitude `-6.2088`, longitude `106.8456`. Pastikan latitude berada pada -90 sampai 90 dan longitude -180 sampai 180.
+Gunakan rekaman yang penggunaannya diizinkan. Paling mudah: di GitHub pilih **Add file → Upload files** ke folder `public/audio`. Vercel build ulang otomatis, dan GitHub Actions menghasilkan `.ipk` baru yang sudah berisi audio (Actions → run terbaru → Artifacts → `jam-masjid-webos-ipk`).
 
-Metode perhitungan yang tersedia: `Singapore`, `MuslimWorldLeague`, `Egyptian`, `Karachi`, `UmmAlQura`, `NorthAmerica`. Metode `Singapore` adalah default awal, bukan klaim bahwa hasilnya identik dengan jadwal resmi Kemenag. Cocokkan parameter/metode dan hasilnya dengan jadwal resmi wilayah masjid. Pengaturan mazhab Ashar saat ini Syafi'i.
+## Pengaturan lewat remote
+Tekan **OK** di remote (atau klik tombol "⚙ Pengaturan"). ▲▼ pindah baris, ◀▶ ubah nilai, **OK** untuk mengaktifkan/mengetik, **BACK** menutup (otomatis tersimpan). Menu menutup sendiri setelah 3 menit tidak disentuh.
 
-## Memasang audio adzan
-1. Siapkan file MP3 adzan yang penggunaannya diizinkan.
-2. Simpan dengan nama **`adzan.mp3`** di `public/audio/adzan.mp3`.
-3. Jalankan `npm run build` kembali lalu deploy ulang.
-4. Setelah aplikasi terbuka di TV, tekan **Aktifkan Audio** satu kali. Tekan **Tes Adzan** untuk memastikan suara dan volume TV berfungsi.
+Yang bisa diatur: nama & kota, latitude/longitude, zona waktu (WIB/WITA/WIT), metode, mazhab, koreksi menit per sholat, iqamah per sholat, lama layar "sholat berjamaah", adzan on/off, volume, tes audio, koreksi Hijriah, pengumuman, pulihkan pengaturan awal.
 
-### Catatan penting autoplay
-Browser TV dapat memblokir audio otomatis sampai ada interaksi pengguna. Karena itu, lakukan aktivasi audio manual sekali setelah aplikasi dibuka. Kebijakan autoplay dan perilaku saat aplikasi sleep/TV standby berbeda antarversi webOS. Aplikasi tidak dapat menjamin pemutaran jika TV mematikan browser atau menangguhkan halaman. Untuk penggunaan masjid, nonaktifkan auto-sleep/browser timeout pada TV jika tersedia dan uji pada perangkat sebenarnya.
+Nilai awal (default build) ada di `src/config.js`.
 
-## I q a m a h dan pengumuman
-- Ubah `iqamahMinutes` di `src/config.js` (default 10 menit).
-- Ubah array `announcements` di `src/config.js`. Setiap pesan bergantian setiap 18 detik.
-- Jadwal dihitung di perangkat berdasarkan jam lokal TV dan koordinat; tidak memerlukan internet setelah aset aplikasi tersedia.
+### Mencocokkan dengan jadwal resmi
+Preset **Kemenag RI** = sudut Subuh 20°/Isya 18° + ihtiyath 2 menit. Pada pembandingan Jakarta 1–11 Des 2026 dengan tabel jadwal publik (liputan6/detik): 48 dari 55 waktu persis sama, sisanya selisih 1 menit. **Tetap cocokkan dengan jadwal resmi wilayah masjid** dan pakai *Koreksi menit* bila perlu. Koordinat bawaan hanya contoh Jakarta — ganti dengan koordinat masjid.
 
-## PWA dan penggunaan offline
-- `vite-plugin-pwa` menghasilkan manifest dan service worker saat `npm run build`.
-- Aset build serta file `public/audio/adzan.mp3` dicache untuk akses offline setelah kunjungan online pertama.
-- Jadwal sholat dihitung lokal, sehingga tidak membutuhkan API internet.
-- Jika audio belum dimasukkan saat build, tidak ada audio adzan yang bisa dicache atau diputar.
-- Untuk pembaruan, deploy build terbaru dan buka aplikasi online agar service worker memperbarui cache.
+Hijriah memakai kalender tabular; bisa selisih 1–2 hari dari penetapan resmi → gunakan *Koreksi hari Hijriah*.
 
-## Catatan kompatibilitas LG webOS
-Ini adalah web app/PWA standar. Dukungan instalasi PWA, service worker, format audio, dan autoplay bergantung pada versi webOS/browser TV. Pada beberapa TV, PWA tidak dapat dipasang seperti Android; gunakan browser TV atau bungkus sebagai webOS TV app jika target perangkat mengharuskannya. Uji pada model dan versi firmware TV yang sebenarnya sebelum dipakai operasional.
+## Dua cara menjalankan di TV
 
-## Pemeriksaan sebelum digunakan
-- Cocokkan jadwal Subuh, Dzuhur, Ashar, Maghrib, Isya dengan jadwal resmi masjid.
-- Pastikan zona waktu TV benar (misalnya WIB untuk Jakarta).
-- Uji audio adzan pada kelima waktu sholat.
-- Uji TV menyala, standby, restart, dan kondisi jaringan terputus.
-- Sediakan file audio MP3 lokal; jangan bergantung pada URL streaming.
+### A. Paket aplikasi webOS (.ipk) — disarankan
+Berjalan dari file lokal: tidak perlu HTTPS/internet, audio autoplay umumnya diizinkan untuk aplikasi terpasang.
+
+1. Dapatkan `.ipk`: unduh dari GitHub Actions (Artifacts) **atau** `npm run package:webos` → `releases/com.masjid.signage_1.2.0_all.ipk`.
+2. Di TV: pasang aplikasi **Developer Mode** (LG Content Store; perlu akun LG Developer), aktifkan *Dev Mode* dan *Key Server*.
+3. Di laptop: `npm i -g @webos-tools/cli`, lalu
+   ```bash
+   ares-setup-device           # tambah TV (nama, IP TV, port 9922, user prova)
+   ares-novacom --device tv --getkey   # ambil kunci (passphrase tampil di app Developer Mode)
+   ares-install --device tv releases/com.masjid.signage_1.2.0_all.ipk
+   ares-launch  --device tv com.masjid.signage
+   ```
+4. Sesi Developer Mode TV kedaluwarsa berkala; perpanjang lewat tombol *Extend* di aplikasi Developer Mode (sesuai dokumentasi LG — cek di TV Anda).
+
+### B. Buka lewat browser TV (PWA)
+Deploy `dist/` ke hosting **HTTPS** (mis. Vercel), buka URLnya di browser TV. Service worker butuh HTTPS; lewat `http://` alamat lokal mode offline tidak aktif. Setelah kunjungan online pertama, aplikasi dan MP3 tersimpan di cache. Audio di browser biasanya **terkunci sampai ada penekanan tombol** — tekan tombol apa saja di remote saat banner kuning muncul (diperlukan lagi setiap TV/browser dimulai ulang).
+
+## Uji di TV (wajib sebelum dipakai operasional)
+- [ ] Layar tampil penuh, teks terbaca dari jauh, tidak ada yang terpotong
+- [ ] OK membuka Pengaturan; ▲▼◀▶ dan BACK berfungsi; ketik teks lewat keyboard layar
+- [ ] Tes audio berbunyi; volume TV & volume aplikasi sesuai
+- [ ] Adzan berbunyi otomatis pada kelima waktu (uji pertama: setel koreksi menit agar waktu sholat jatuh 2–3 menit lagi)
+- [ ] Cabut internet → jam, jadwal, adzan tetap jalan
+- [ ] Restart/standby TV → aplikasi kembali berjalan; audio autoplay tetap bisa (atau banner muncul)
+- [ ] Nonaktifkan auto-sleep / screen saver / auto power off TV (Pengaturan TV) agar layar tidak mati
+- [ ] Cocokkan jadwal dengan jadwal resmi masjid; periksa waktu TV benar (NTP/otomatis)
+
+## Catatan teknis
+- Waktu sholat, jam dan tanggal dihitung dari epoch perangkat + **zona waktu masjid** di pengaturan (tidak bergantung zona waktu TV, tetapi bergantung jam TV yang akurat).
+- Build memakai target `chrome87`; CSS tanpa `dvh`/`inset`/`aspect-ratio`. Build webOS memakai skrip klasik (IIFE) karena `type="module"` bermasalah di `file://`.
+- Penanda adzan sudah diputar disimpan di perangkat (hanya hari ini & kemarin) untuk mencegah putar ganda.
+- Uji end-to-end: `npm run build:webos && npm i --no-save puppeteer-core && npm run test:e2e` (butuh Chrome & ffmpeg).
+- Ikon: `npm run icons` (Python + Pillow) membuat ulang ikon PWA dan webOS.
