@@ -56,7 +56,7 @@ Berjalan dari file lokal: tidak perlu HTTPS/internet, audio autoplay umumnya dii
 2. Di TV: pasang aplikasi **Developer Mode** (LG Content Store; perlu akun LG Developer), aktifkan *Dev Mode* dan *Key Server*.
 3. Di laptop: `npm i -g @webos-tools/cli`, lalu
    ```bash
-   ares-setup-device           # tambah TV (nama, IP TV, port 9922, user prova)
+   ares-setup-device           # tambah TV (nama, IP TV, port 9922, user prisoner)
    ares-novacom --device tv --getkey   # ambil kunci (passphrase tampil di app Developer Mode)
    ares-install --device tv releases/com.masjid.signage_1.2.0_all.ipk
    ares-launch  --device tv com.masjid.signage
