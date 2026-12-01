@@ -86,3 +86,17 @@ textarea.sinput { resize: none; line-height: 1.35; }
 .pair-actions .gear { margin: 0 .6rem; font-size: clamp(14px, 1.2vw, 22px); padding: .7rem 1.2rem; }
 .pair-actions .gear:focus { outline: 4px solid #fff; }
 .controller-root { -webkit-overflow-scrolling: touch; }
+
+/* ---------- Doa setelah adzan, redup malam ---------- */
+.doa { margin-top: 1vh; padding-top: 1vh; border-top: 1px solid rgba(240,201,111,.35); max-width: 90%; margin-left: auto; margin-right: auto; }
+.doa-arab { font-family: 'Noto Naskh Arabic', 'Amiri', 'Traditional Arabic', 'Geeza Pro', 'Arial', sans-serif; color: #f6e3b0; font-size: clamp(18px, 2.2vw, 40px); line-height: 1.7; }
+.doa-arti { color: #d9e6f0; font-size: clamp(12px, 1.05vw, 20px); margin-top: .4vh; line-height: 1.35; }
+.doa-info { color: #f0c96f; font-size: clamp(12px, 1vw, 19px); margin-top: .4vh; font-weight: 700; }
+.night-dim { position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: #000; pointer-events: none; z-index: 5; }
+
+.has-doa .clock { font-size: clamp(40px, min(6vw, 9vh), 120px); }
+.has-doa .next-panel { margin-top: .6vh; padding: .6vh 2vw; width: 94vw; max-width: 94vw; }
+.has-doa .countdown { font-size: clamp(28px, min(3.2vw, 6vh), 56px); }
+.has-doa .doa-arab { font-size: clamp(16px, min(1.9vw, 3.4vh), 34px); line-height: 1.55; }
+.has-doa .doa-arti { font-size: clamp(11px, min(.95vw, 1.8vh), 18px); }
+.has-doa .doa-info { font-size: clamp(11px, min(.9vw, 1.7vh), 17px); }

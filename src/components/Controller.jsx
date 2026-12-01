@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { METHODS, PRAYERS, PRAYER_NAMES, getSchedule } from '../utils/prayerTimes.js';
 import { fmtHM, offsetLabel, ymdOf } from '../utils/time.js';
 import { sanitize } from '../utils/settings.js';
+import { VOICES, voiceUrl } from '../utils/voices.js';
 import {
   MAX_AUDIO_BYTES, getToken, phoneClaim, phoneDeleteAudio, phoneGet, phoneSave, phoneUploadAudio, setToken
 } from '../utils/remote.js';
@@ -89,6 +90,15 @@ function Panel({ info, onDisconnect, onReload }) {
   const [saving, setSaving] = useState(false);
   const [audio, setAudio] = useState(info.audio || {});
   const [progress, setProgress] = useState({});
+  const [playing, setPlaying] = useState('');
+  const audioRef = useRef(null);
+  const preview = (id) => {
+    const a = audioRef.current || (audioRef.current = new Audio());
+    if (playing === id) { a.pause(); setPlaying(''); return; }
+    a.src = voiceUrl(id); a.onended = () => setPlaying('');
+    a.play().then(() => setPlaying(id)).catch(() => say('Tidak bisa memutar contoh'));
+  };
+  useEffect(() => () => { audioRef.current?.pause(); }, []);
   const set = (patch) => { setDraft((d) => ({ ...d, ...patch })); setDirty(true); };
   const setIn = (key, name, v) => set({ [key]: { ...raw[key], [name]: v } });
   const say = (m) => { setToast(m); window.setTimeout(() => setToast(''), 3500); };
@@ -239,9 +249,37 @@ function Panel({ info, onDisconnect, onReload }) {
         <Field label={`Volume ${draft.volume}%`}>
           <input type="range" className="w-full" min="0" max="100" step="5" value={draft.volume} onChange={(e) => set({ volume: Number(e.target.value) })} />
         </Field>
+        {['adzan', 'subuh'].map((kind) => (
+          <Field key={kind} label={kind === 'adzan' ? 'Suara adzan bawaan' : 'Suara adzan Subuh bawaan'}>
+            <div className="flex gap-2">
+              <select className={inputCls} value={kind === 'adzan' ? draft.adzanVoice : draft.subuhVoice}
+                onChange={(e) => set(kind === 'adzan' ? { adzanVoice: e.target.value } : { subuhVoice: e.target.value })}>
+                {VOICES[kind].map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
+              </select>
+              <button type="button" className={ghostCls} onClick={() => preview(kind === 'adzan' ? draft.adzanVoice : draft.subuhVoice)}>
+                {playing === (kind === 'adzan' ? draft.adzanVoice : draft.subuhVoice) ? '■' : '▶'}
+              </button>
+            </div>
+          </Field>
+        ))}
+        <p className="text-xs text-slate-400">▶ memutar contoh di HP. Unggahan MP3 Anda di bawah selalu diutamakan di TV.</p>
         {renderAudio('adzan', 'Adzan (semua waktu)')}
         {renderAudio('subuh', 'Adzan Subuh (opsional)')}
         <p className="text-xs text-slate-400">MP3 maks. 5,5 MB. Pastikan rekaman boleh Anda gunakan. TV mengunduhnya sekali lalu memutarnya dari penyimpanan TV (tanpa internet).</p>
+      </Card>
+
+      <Card title="Tampilan & pengingat">
+        <label className="flex items-center justify-between">
+          <span className="font-semibold">Doa setelah adzan (saat iqamah)</span>
+          <input type="checkbox" className="h-6 w-6" checked={draft.showDoa} onChange={(e) => set({ showDoa: e.target.checked })} />
+        </label>
+        <label className="flex items-center justify-between">
+          <span className="font-semibold">Pengingat sunnah otomatis</span>
+          <input type="checkbox" className="h-6 w-6" checked={draft.autoReminders} onChange={(e) => set({ autoReminders: e.target.checked })} />
+        </label>
+        <Field label={`Redupkan layar malam ${draft.nightDim}%`} hint="Isya + 1 jam sampai 30 menit sebelum Subuh. 0 = mati.">
+          <input type="range" className="w-full" min="0" max="70" step="10" value={draft.nightDim} onChange={(e) => set({ nightDim: Number(e.target.value) })} />
+        </Field>
       </Card>
 
       <Card title="Kalender Hijriah">

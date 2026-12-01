@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getSchedule } from './utils/prayerTimes.js';
-import { MIN, addDays, countdown, dayKey, fmtDate, fmtHM, fmtHMS, ymdOf } from './utils/time.js';
-import { hijriString } from './utils/hijri.js';
+import { MIN, addDays, countdown, dayKey, fmtDate, fmtHM, fmtHMS, weekdayOf, ymdOf } from './utils/time.js';
+import { hijriParts, formatHijri } from './utils/hijri.js';
+import { DOA_ADZAN, dailyReminders, dhuhaTime } from './utils/events.js';
+import { store } from './utils/settings.js';
 import { AdzanPlayer, warmAudioCache } from './utils/audio.js';
 import { loadPlayed, markPlayed } from './utils/settings.js';
 import { useNow } from './hooks/useNow.js';
@@ -46,6 +48,7 @@ export default function App() {
 
   useEffect(() => player.on(setAudioInfo), [player]);
   useEffect(() => { player.setVolume(settings.volume); }, [player, settings.volume]);
+  useEffect(() => { player.setVoices(settings.adzanVoice, settings.subuhVoice); }, [player, settings.adzanVoice, settings.subuhVoice]);
   useEffect(() => { warmAudioCache(); }, []);
 
   // Tombol remote / klik pertama membuka kunci audio; Enter membuka pengaturan.
@@ -125,7 +128,32 @@ export default function App() {
   const times = todaySchedule.times;
   let hijriShift = settings.hijriOffset;
   if (settings.hijriAtMaghrib && now >= times.maghrib) hijriShift += 1;
-  const hijri = hijriString(today, hijriShift);
+  const hijriP = hijriParts(today, hijriShift);
+  const hijri = formatHijri(hijriP);
+
+  // Teks berjalan = pengumuman + pengingat sunnah otomatis (berubah per hari).
+  const tickerItems = useMemo(() => {
+    if (!settings.autoReminders) return settings.announcements;
+    const extra = dailyReminders({ weekday: weekdayOf(today) }, hijriP, times, (d) => fmtHM(d, off));
+    return [...settings.announcements, ...extra];
+  }, [settings.announcements, settings.autoReminders, todayKey, hijriP.m, hijriP.d, calcKey, off]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Redupkan layar malam hari: dari 60 menit setelah Isya sampai 30 menit sebelum Subuh.
+  const dimmed = settings.nightDim > 0
+    && (now.getTime() >= times.isya.getTime() + 60 * MIN || now.getTime() < times.subuh.getTime() - 30 * MIN);
+
+  // Mulai ulang halaman sekali sehari (03:07 waktu masjid) agar tetap segar berhari-hari.
+  // Hanya bila aman: paket lokal (file://) atau service worker aktif (bisa dimuat offline).
+  const idle = !showSettings && !showPairing && !audioInfo.playing && !active;
+  useEffect(() => {
+    if (!idle || fmtHM(now, off) !== '03:07') return;
+    const safe = window.location.protocol === 'file:' || Boolean(navigator.serviceWorker?.controller);
+    if (!safe || store.get('masjid-signage-reload-day') === todayKey) return;
+    store.set('masjid-signage-reload-day', todayKey);
+    window.location.reload();
+  }, [now, idle, off, todayKey]);
+
+  const showDoaNow = Boolean(settings.showDoa && active && active.phase === 'iqamah' && !audioInfo.playing);
 
   const audioMessage = (() => {
     if (!settings.adzanEnabled) return 'Adzan otomatis dimatikan';
@@ -149,7 +177,7 @@ export default function App() {
         </div>
       </header>
 
-      <section className="main-content">
+      <section className={`main-content${showDoaNow ? ' has-doa' : ''}`}>
         <div className="clock" aria-label="Jam saat ini">{fmtHMS(now, off)}</div>
 
         {active && active.phase === 'iqamah' ? (
@@ -157,6 +185,13 @@ export default function App() {
             <div className="panel-label">MENUJU IQAMAH {active.item.name}</div>
             <div className="countdown">{countdown(active.iqamahAt - now.getTime())}</div>
             <div className="panel-sub">{audioInfo.playing ? 'Adzan sedang berkumandang' : 'Mohon merapat dan luruskan shaf'}</div>
+            {showDoaNow ? (
+              <div className="doa">
+                <div className="doa-arab" lang="ar" dir="rtl">{DOA_ADZAN.arab}</div>
+                <div className="doa-arti">{DOA_ADZAN.arti}</div>
+                <div className="doa-info">{DOA_ADZAN.info}</div>
+              </div>
+            ) : null}
           </div>
         ) : active ? (
           <div className="next-panel iqamah-panel">
@@ -198,10 +233,11 @@ export default function App() {
         <div className="utility-row">
           <span>IMSAK {fmtHM(times.imsak, off)}</span>
           <span>SYURUQ {fmtHM(times.syuruq, off)}</span>
+          <span>DHUHA {fmtHM(dhuhaTime(times.syuruq), off)}</span>
           <span className="audio-status">{audioMessage}</span>
           <button type="button" className="gear" onClick={() => setShowSettings(true)}>⚙ Pengaturan (OK)</button>
         </div>
-        <Ticker items={settings.announcements} />
+        <Ticker items={tickerItems} />
       </footer>
 
       {showSettings ? (
@@ -216,6 +252,7 @@ export default function App() {
           onClose={() => { player.stop(); setShowSettings(false); }}
         />
       ) : null}
+      {dimmed ? <div className="night-dim" style={{ opacity: settings.nightDim / 100 }} aria-hidden="true" /> : null}
       {showPairing ? <Pairing onPaired={remote.markPaired} onClose={() => setShowPairing(false)} /> : null}
     </main>
   );

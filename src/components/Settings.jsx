@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { METHODS, PRAYERS, PRAYER_NAMES } from '../utils/prayerTimes.js';
 import { offsetLabel } from '../utils/time.js';
+import { voiceIds, voiceLabel } from '../utils/voices.js';
 
 const BACK_KEYS = ['Escape', 'GoBack', 'BrowserBack'];
 const isBack = (e) => BACK_KEYS.includes(e.key) || e.keyCode === 461 || e.keyCode === 10009;
@@ -164,12 +165,33 @@ export default function Settings({ settings, update, reset, onClose, player, aud
         <Row label="Volume adzan" onStep={(d) => stepNum('volume', d, 0, 100, 5)}>
           <Stepper value={`${settings.volume}%`} onStep={(d) => stepNum('volume', d, 0, 100, 5)} />
         </Row>
-        <Row label="Tes audio adzan" hint={`${fileText}${audioInfo.unlocked ? '' : ' · tekan OK untuk membuka kunci audio'}`}
-          onEnter={async () => {
-            if (audioInfo.playing) player.stop();
-            else { await player.unlock(); await player.play('adzan'); }
-          }}>
-          <span className="pill">{audioInfo.playing ? '■ HENTIKAN' : '▶ PUTAR'}</span>
+        <Row label="Suara adzan" hint="◀▶ ganti · MP3 unggahan dari HP selalu diutamakan"
+          onStep={(d) => update({ adzanVoice: cycle(voiceIds('adzan'), settings.adzanVoice, d) })}>
+          <Stepper value={voiceLabel('adzan', settings.adzanVoice)} onStep={(d) => update({ adzanVoice: cycle(voiceIds('adzan'), settings.adzanVoice, d) })} />
+        </Row>
+        <Row label="Suara adzan Subuh" onStep={(d) => update({ subuhVoice: cycle(voiceIds('subuh'), settings.subuhVoice, d) })}>
+          <Stepper value={voiceLabel('subuh', settings.subuhVoice)} onStep={(d) => update({ subuhVoice: cycle(voiceIds('subuh'), settings.subuhVoice, d) })} />
+        </Row>
+        {[['adzan', 'Tes adzan (Dzuhur/Ashar/Maghrib/Isya)'], ['subuh', 'Tes adzan Subuh']].map(([kind, label]) => (
+          <Row key={kind} label={label} hint={`${fileText}${audioInfo.unlocked ? '' : ' · tekan OK untuk membuka kunci audio'}`}
+            onEnter={async () => {
+              if (audioInfo.playing) player.stop();
+              else { await player.unlock(); await player.play(kind); }
+            }}>
+            <span className="pill">{audioInfo.playing ? '■ HENTIKAN' : '▶ PUTAR'}</span>
+          </Row>
+        ))}
+
+        <Section title="TAMPILAN & PENGINGAT" />
+        <Row label="Doa setelah adzan" hint="tampil saat menunggu iqamah" onStep={() => update({ showDoa: !settings.showDoa })} onEnter={() => update({ showDoa: !settings.showDoa })}>
+          <span className="pill">{settings.showDoa ? 'TAMPIL' : 'SEMBUNYI'}</span>
+        </Row>
+        <Row label="Pengingat sunnah otomatis" hint="Jum'at, puasa Senin–Kamis, Ayyamul Bidh, Ramadhan, hari raya"
+          onStep={() => update({ autoReminders: !settings.autoReminders })} onEnter={() => update({ autoReminders: !settings.autoReminders })}>
+          <span className="pill">{settings.autoReminders ? 'AKTIF' : 'MATI'}</span>
+        </Row>
+        <Row label="Redupkan layar malam" hint="Isya + 1 jam sampai 30 menit sebelum Subuh · 0 = mati" onStep={(d) => stepNum('nightDim', d, 0, 70, 10)}>
+          <Stepper value={`${settings.nightDim}%`} onStep={(d) => stepNum('nightDim', d, 0, 70, 10)} />
         </Row>
 
         <Section title="KALENDER HIJRIAH" />

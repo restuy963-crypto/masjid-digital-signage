@@ -16,5 +16,5 @@ info.version = pkg.version;
 writeFileSync('dist-webos/appinfo.json', JSON.stringify(info, null, 2) + '\n');
 for (const f of ['icon.png', 'largeIcon.png']) copyFileSync(`webos/${f}`, `dist-webos/${f}`);
 
-const hasAudio = existsSync('dist-webos/audio/adzan.mp3');
-console.log(`webOS siap: dist-webos/ (versi ${info.version}). MP3 adzan: ${hasAudio ? 'ADA' : 'BELUM ADA (akan memakai nada pengganti)'}`);
+const hasAudio = existsSync('dist-webos/audio/voices/alafasi.mp3');
+console.log(`webOS siap: dist-webos/ (versi ${info.version}). suara adzan bawaan: ${hasAudio ? 'ADA' : 'TIDAK ADA (akan memakai nada pengganti)'}`);

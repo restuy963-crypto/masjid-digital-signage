@@ -1,6 +1,6 @@
 # Digital Signage Jam Masjid
 
-Jam masjid untuk layar TV (landscape 16:9): jam digital, jadwal 5 waktu sholat dihitung **di perangkat** (tanpa internet/API), hitung mundur sholat berikutnya dan iqamah, adzan otomatis dari **MP3 lokal**, teks berjalan pengumuman, tanggal Masehi + Hijriah, dan menu Pengaturan yang bisa dioperasikan dengan **remote TV**.
+Jam masjid untuk layar TV (landscape 16:9): jam digital, jadwal 5 waktu sholat dihitung **di perangkat** (tanpa internet/API), hitung mundur sholat berikutnya dan iqamah, adzan otomatis dari **MP3 lokal (6 suara bawaan)**, teks berjalan pengumuman, tanggal Masehi + Hijriah, dan menu Pengaturan yang bisa dioperasikan dengan **remote TV**.
 
 React + Vite + Tailwind + PWA. Target utama: **LG webOS 22 (Chromium 87)** — TV pengguna: LG 24TQ520S.
 
@@ -12,7 +12,7 @@ React + Vite + Tailwind + PWA. Target utama: **LG webOS 22 (Chromium 87)** — T
 | Jam & tanggal | Jam real-time, tanggal Masehi, tanggal Hijriah (dihitung sendiri; koreksi ±2 hari; ganti hari saat Maghrib) |
 | Jadwal | Subuh, Dzuhur (Jum'at tampil "JUM'AT"), Ashar, Maghrib, Isya + Imsak & Syuruq, dari koordinat masjid |
 | Metode | Kemenag RI (default), Singapore, MWL, Egyptian, Karachi, Umm al-Qura, ISNA; mazhab Ashar; koreksi menit per sholat |
-| Adzan | MP3 lokal, otomatis tepat waktu (toleransi keterlambatan 90 dtk), volume, tombol tes. Tanpa MP3 → nada pengganti |
+| Adzan | MP3 lokal (suara bawaan + unggahan HP), otomatis tepat waktu (toleransi 90 dtk), volume, tes. Gagal → nada pengganti |
 | Countdown | Menuju sholat berikutnya; menuju iqamah (menit per sholat); layar "sholat berjamaah" setelah iqamah |
 | Running text | Banyak pengumuman; pindah pesan hanya setelah pesan selesai berjalan (tidak terpotong) |
 | Pengaturan | Menu di layar (remote), tersimpan di perangkat (localStorage), bisa dipulihkan ke awal |
@@ -28,12 +28,13 @@ npm run build:webos # paket webOS -> dist-webos/
 ```
 Node.js 18+ (disarankan 20).
 
-## Memasang audio adzan (WAJIB agar ada suara adzan)
-Taruh file di `public/audio/`:
-- `adzan.mp3` — dipakai semua waktu
-- `adzan-subuh.mp3` — opsional, khusus Subuh
+## Audio adzan
+Sudah termasuk **6 suara bawaan** (`public/audio/voices/`): adzan Mishary Alafasi, Makkah, Nasser Alqatami, Ibrahim Al-Arkani, dan 2 adzan Subuh (Malek Chebae, alternatif). Pilih di Pengaturan TV atau halaman kendali HP (ada tombol ▶ contoh di HP). Unggahan MP3 dari HP selalu diutamakan; hapus unggahan untuk kembali ke suara bawaan.
 
-Gunakan rekaman yang penggunaannya diizinkan. Paling mudah: di GitHub pilih **Add file → Upload files** ke folder `public/audio`. Vercel build ulang otomatis, dan GitHub Actions menghasilkan `.ipk` baru yang sudah berisi audio (Actions → run terbaru → Artifacts → `jam-masjid-webos-ipk`).
+> Catatan lisensi: rekaman bawaan berasal dari repo GitHub publik tanpa lisensi tertulis (`abodehq/Athan-MP3`, `AalianKhan/adhans`). Pengurus masjid bertanggung jawab atas penggunaannya; ganti dengan rekaman milik/berizin bila perlu (lihat `public/audio/voices/README.txt`).
+
+## Fitur tambahan
+Doa setelah adzan saat menunggu iqamah · pengingat sunnah otomatis (Jum'at, puasa Senin–Kamis, Ayyamul Bidh, Ramadhan, Arafah, hari raya; berbasis Hijriah tabular, perkiraan) · jam Imsak/Syuruq/Dhuha · redup layar malam (opsional) · muat ulang otomatis harian 03:07 (hanya jika aman offline).
 
 ## Pengaturan lewat remote
 Tekan **OK** di remote (atau klik tombol "⚙ Pengaturan"). ▲▼ pindah baris, ◀▶ ubah nilai, **OK** untuk mengaktifkan/mengetik, **BACK** menutup (otomatis tersimpan). Menu menutup sendiri setelah 3 menit tidak disentuh.
