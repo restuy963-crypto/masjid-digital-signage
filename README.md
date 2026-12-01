@@ -82,3 +82,15 @@ Deploy `dist/` ke hosting **HTTPS** (mis. Vercel), buka URLnya di browser TV. Se
 - Penanda adzan sudah diputar disimpan di perangkat (hanya hari ini & kemarin) untuk mencegah putar ganda.
 - Uji end-to-end: `npm run build:webos && npm i --no-save puppeteer-core && npm run test:e2e` (butuh Chrome & ffmpeg).
 - Ikon: `npm run icons` (Python + Pillow) membuat ulang ikon PWA dan webOS.
+
+
+## Kendali dari HP (QR + PIN)
+
+Di TV: tekan **OK** → **Hubungkan HP (QR + PIN)**. TV menampilkan QR dan PIN 6 digit (berlaku 10 menit, sekali pakai).
+Di HP: scan QR (atau buka alamat aplikasi + `?mode=kendali`, lalu ketik PIN). Dari HP Anda dapat mengubah semua pengaturan,
+melihat pratinjau jadwal, dan mengunggah MP3 adzan (maks. 5,5 MB). TV mengecek perubahan tiap 30 detik, menyimpan MP3 di
+penyimpanan TV (IndexedDB), dan tetap bekerja **offline** untuk jam, jadwal, dan adzan.
+
+- Relay: Supabase (`supabase/migrations/20261201000000_remote_control.sql`). Tabel ada di skema `app` (tidak terbuka), akses hanya lewat fungsi RPC.
+- Konfigurasi: `REMOTE` di `src/config.js`. Isi `controlUrl` dengan alamat HTTPS aplikasi (mis. dari Vercel) agar QR benar pada build webOS (file://).
+- Tes: `npm run build:webos && node tests/e2e/remote.mjs` (server Supabase ditiru).

@@ -73,7 +73,7 @@ function TextRow({ label, hint, value, onCommit, parse, inputMode, area }) {
   );
 }
 
-export default function Settings({ settings, update, reset, onClose, player, audioInfo }) {
+export default function Settings({ settings, update, reset, onClose, player, audioInfo, remote, onPair }) {
   const root = useRef(null);
   const [confirmReset, setConfirmReset] = useState(false);
 
@@ -185,6 +185,13 @@ export default function Settings({ settings, update, reset, onClose, player, aud
           value={settings.announcements.join('\n')}
           parse={(v) => v.split('\n').map((s) => s.trim()).filter(Boolean)}
           onCommit={(list) => update({ announcements: list })} />
+
+        <Section title="KONTROL DARI HP" />
+        <Row label="Hubungkan HP (QR + PIN)"
+          hint={remote.paired ? `Terpasang · HP terhubung: ${remote.phones}${remote.online === false ? ' · TV sedang offline' : ''}` : 'Ubah pengaturan dan unggah MP3 adzan dari HP'}
+          onEnter={onPair}>
+          <span className="pill">BUKA</span>
+        </Row>
 
         <Section title="LAINNYA" />
         <Row label="Pulihkan pengaturan awal" hint={confirmReset ? 'Tekan OK sekali lagi untuk memastikan' : 'Menghapus semua perubahan di perangkat ini'}

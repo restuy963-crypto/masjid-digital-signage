@@ -6,6 +6,8 @@ import { AdzanPlayer, warmAudioCache } from './utils/audio.js';
 import { loadPlayed, markPlayed } from './utils/settings.js';
 import { useNow } from './hooks/useNow.js';
 import { useSettings } from './hooks/useSettings.js';
+import { useRemoteSync } from './hooks/useRemoteSync.js';
+import Pairing from './components/Pairing.jsx';
 import Settings from './components/Settings.jsx';
 import Ticker from './components/Ticker.jsx';
 
@@ -16,13 +18,20 @@ const OPEN_KEYS = ['Enter', 's', 'S'];
 const isOpenKey = (e) => OPEN_KEYS.includes(e.key) || e.keyCode === 13 || e.keyCode === 405; // 405 = tombol kuning LG
 
 export default function App() {
-  const { settings, update, reset } = useSettings();
+  const pushRef = useRef(null);
+  const { settings, update, reset, applyRemote } = useSettings((s) => pushRef.current?.(s));
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+  const getSettings = useCallback(() => settingsRef.current, []);
   const now = useNow();
   const off = settings.utcOffset;
 
   const playerRef = useRef(null);
   if (!playerRef.current) playerRef.current = new AdzanPlayer();
   const player = playerRef.current;
+  const remote = useRemoteSync({ applyRemote, player, getSettings });
+  pushRef.current = remote.pushLocal;
+  const [showPairing, setShowPairing] = useState(false);
   const [audioInfo, setAudioInfo] = useState(() => player.info());
   const [showSettings, setShowSettings] = useState(false);
   const playedRef = useRef(loadPlayed());
@@ -46,7 +55,7 @@ export default function App() {
     if (e.type === 'keydown' && isOpenKey(e) && wasUnlocked) setShowSettings(true);
   }, [player]);
   useEffect(() => {
-    const onKey = (e) => { if (!showSettings) unlockAndMaybeOpen(e); else if (!player.isUnlocked()) player.unlock(); };
+    const onKey = (e) => { if (!showSettings && !showPairing) unlockAndMaybeOpen(e); else if (!player.isUnlocked()) player.unlock(); };
     const onPointer = () => { if (!player.isUnlocked()) player.unlock(); };
     window.addEventListener('keydown', onKey);
     window.addEventListener('pointerdown', onPointer);
@@ -56,7 +65,7 @@ export default function App() {
       window.removeEventListener('pointerdown', onPointer);
       window.removeEventListener('touchstart', onPointer);
     };
-  }, [player, showSettings, unlockAndMaybeOpen]);
+  }, [player, showSettings, showPairing, unlockAndMaybeOpen]);
 
   // Pemicu adzan otomatis.
   useEffect(() => {
@@ -202,9 +211,12 @@ export default function App() {
           reset={reset}
           player={player}
           audioInfo={audioInfo}
+          remote={remote}
+          onPair={() => { setShowSettings(false); setShowPairing(true); }}
           onClose={() => { player.stop(); setShowSettings(false); }}
         />
       ) : null}
+      {showPairing ? <Pairing onPaired={remote.markPaired} onClose={() => setShowPairing(false)} /> : null}
     </main>
   );
 }
